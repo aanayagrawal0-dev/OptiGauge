@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Gauge Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void: #070b09;
+    --panel: #0c1310;
+    --border: #1b2b22;
+    --border-bright: #2a4536;
+    --green: #39ff9c;
+    --green-dim: #1c6b46;
+    --green-muted: #2f5443;
+    --text-primary: #dffbea;
+    --text-muted: #5f8272;
+    --text-faint: #3d5747;
+    --red: #ff5555;
+    --amber: #ffb84d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--void);
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 13px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); padding: 10px 16px; flex-wrap: wrap; gap: 12px;
+  }
+  .brand { display:flex; align-items:center; gap:10px; color: var(--green); font-weight:600; letter-spacing:1.5px; }
+  .status-pill { display:flex; align-items:center; gap:6px; font-size:10px; color: var(--green);
+    border:1px solid var(--green-muted); border-radius:4px; padding:4px 10px; letter-spacing:0.5px; }
+  .dot { width:6px; height:6px; border-radius:50%; background: currentColor; display:inline-block; }
+
+  .layout { display:flex; min-height: calc(100vh - 80px); }
+  aside { width:52px; border-right:1px solid var(--border); display:flex; flex-direction:column; align-items:center; padding:16px 0; gap:18px; }
+
+  main { flex:1; padding:16px; display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+
+  .panel { border:1px solid var(--border); border-radius:8px; background: var(--panel); }
+  .cam-panel { flex:2 1 480px; min-width:320px; overflow:hidden; display:flex; flex-direction:column; }
+  .cam-header { display:flex; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--border);
+    font-size:11px; color: var(--text-muted); letter-spacing:0.5px; }
+  .cam-body { position:relative; aspect-ratio: 4/3; background:#060907; }
+  .cam-body img { width:100%; height:100%; object-fit:cover; display:block; }
+  .cam-footer { display:flex; justify-content:space-between; padding:8px 14px; border-top:1px solid var(--border);
+    font-size:10px; color: var(--text-faint); letter-spacing:0.4px; }
+
+  .readout { flex:1 1 300px; min-width:280px; max-width:380px; display:flex; flex-direction:column; gap:14px; }
+  .readout-head { display:flex; align-items:center; justify-content:space-between; }
+  .readout-head .eyebrow { font-size:10px; color:var(--text-muted); letter-spacing:1px; }
+  .readout-head .name { font-size:13px; color:var(--green); font-weight:600; }
+  #status-badge { font-size:10px; padding:3px 10px; border-radius:4px; letter-spacing:0.5px; border:1px solid var(--green); color:var(--green); }
+
+  .gauge-card { padding:20px; display:flex; justify-content:center; }
+  .trend-card { padding:14px; }
+  .trend-head { display:flex; justify-content:space-between; margin-bottom:8px; font-size:10px; letter-spacing:1px; }
+  .trend-head .label { color:var(--text-muted); }
+  .trend-head .stable { color:var(--green); letter-spacing:0.5px; }
+
+  .stat-row { display:flex; gap:10px; }
+  .stat-card { flex:1; padding:10px 12px; }
+  .stat-label { font-size:9px; color:var(--text-muted); letter-spacing:0.8px; }
+  .stat-value { font-size:15px; font-weight:600; }
+
+  .sample-rate { font-size:10px; color:var(--text-faint); letter-spacing:0.5px; }
+
+  .btn-row { display:flex; gap:10px; }
+  button { font-family:inherit; font-size:11px; font-weight:700; letter-spacing:0.5px; border-radius:6px;
+    padding:10px 0; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; border:none; flex:1; }
+  button:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  .btn-start { background: var(--green); color:#04150c; }
+  .btn-stop { background:transparent; color:var(--red); border:1px solid var(--red); }
+
+  footer { display:flex; justify-content:space-between; border-top:1px solid var(--border); padding:6px 16px;
+    font-size:10px; color:var(--text-faint); letter-spacing:0.4px; }
+
+  .icon-btn { width:34px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:6px;
+    border:1px solid transparent; background:transparent; color:var(--text-faint); cursor:pointer; }
+  .icon-btn.active { border-color:var(--green-muted); background:rgba(57,255,156,0.08); color:var(--green); }
+  .icon-btn:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+
+  .mock-banner { background:#3d2a06; color:var(--amber); text-align:center; font-size:11px;
+    padding:5px; letter-spacing:0.5px; }
+</style>
+</head>
+<body>
+
+<div class="mock-banner" style="display: {{ 'block' if mock_mode else 'none' }};">MOCK MODE -- onnxruntime did not load. Showing simulated data until the real model is available.</div>
+
+<header>
+  <div class="brand"><span>&#9633;</span> VISION_SYSTEM_V1</div>
+  <nav style="display:flex; gap:4px;">
+    <button style="background:var(--panel); border:1px solid var(--border-bright); color:var(--green); padding:6px 12px; flex:none;">MONITOR</button>
+    <button style="background:none; border:1px solid transparent; color:var(--text-muted); padding:6px 12px; flex:none;">ANALYTICS</button>
+    <button style="background:none; border:1px solid transparent; color:var(--text-muted); padding:6px 12px; flex:none;">SYSTEM</button>
+  </nav>
+  <span class="status-pill"><span class="dot"></span> SYSTEM STATUS: ACTIVE</span>
+</header>
+
+<div class="layout">
+  <aside>
+    <button class="icon-btn active" aria-label="Monitor">&#9632;</button>
+    <button class="icon-btn" aria-label="Camera">&#9679;</button>
+    <button class="icon-btn" aria-label="Map">&#9670;</button>
+    <button class="icon-btn" aria-label="Alerts">&#9679;</button>
+    <button class="icon-btn" aria-label="Settings">&#9881;</button>
+  </aside>
+
+  <main>
+    <section class="panel cam-panel">
+      <div class="cam-header">
+        <span>LIVE CAMERA FEED / <span style="color:var(--text-primary)">CAM_04_NORTH</span></span>
+        <span style="color:var(--red); display:flex; align-items:center; gap:6px;">
+          <span class="dot" style="background:var(--red);"></span> REC <span id="clock"></span>
+        </span>
+      </div>
+      <div class="cam-body">
+        <img src="/video_feed" alt="Live camera feed with gauge tracking overlay">
+      </div>
+      <div class="cam-footer">
+        <span>LINE TEMP: 32.4&deg;C</span>
+        <span>PRESSURE LOCK: OK</span>
+        <span id="conf-readout">CONF: --</span>
+      </div>
+    </section>
+
+    <section class="readout">
+      <div class="readout-head">
+        <div>
+          <div class="eyebrow">INSTRUMENT_READOUT</div>
+          <div class="name">PRESSURE_VALVE_04</div>
+        </div>
+        <span id="status-badge">--</span>
+      </div>
+
+      <div class="panel gauge-card">
+        <svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label="Gauge reading">
+          <circle cx="90" cy="90" r="80" fill="none" stroke="#1b2b22" stroke-width="10"></circle>
+          <circle id="gauge-arc" cx="90" cy="90" r="80" fill="none" stroke="#39ff9c" stroke-width="10"
+                  stroke-linecap="round" stroke-dasharray="0 502" transform="rotate(-90 90 90)"
+                  style="transition: stroke-dasharray 0.6s ease;"></circle>
+          <text id="pct-text" x="90" y="88" text-anchor="middle" fill="#dffbea" font-size="30" font-weight="700" font-family="inherit">--%</text>
+          <text id="angle-text" x="90" y="112" text-anchor="middle" fill="#5f8272" font-size="11" font-family="inherit">Angle: --&deg;</text>
+        </svg>
+      </div>
+
+      <div class="panel trend-card">
+        <div class="trend-head">
+          <span class="label">TRENDLINE_5M</span>
+          <span class="stable">STABLE</span>
+        </div>
+        <svg id="spark" width="100%" height="60" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Reading trend">
+          <polyline id="spark-line" points="" fill="none" stroke="#39ff9c" stroke-width="1.6"></polyline>
+        </svg>
+      </div>
+
+      <div class="stat-row">
+        <div class="panel stat-card">
+          <div class="stat-label">PEAK VALUE</div>
+          <div class="stat-value" id="peak-value" style="color:var(--green);">--%</div>
+        </div>
+        <div class="panel stat-card">
+          <div class="stat-label">LOW VALUE</div>
+          <div class="stat-value" id="low-value" style="color:var(--amber);">--%</div>
+        </div>
+      </div>
+
+      <div class="sample-rate">POLLING: 2Hz</div>
+
+      <div class="btn-row">
+        <button class="btn-start">&#9654; START MONITORING</button>
+        <button class="btn-stop">&#9632; EMERGENCY STOP</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <span id="sync-status">SYNC_STATUS: connecting&hellip;</span>
+  <span>MODEL: yolo11n-pose (onnxruntime) &nbsp; BUILD: v1.0</span>
+</footer>
+
+<script src="/static/dashboard.js"></script>
+</body>
+</html>

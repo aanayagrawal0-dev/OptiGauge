@@ -1,0 +1,7 @@
+path: C:\Users\Aanay Agarwal\Downloads\files\data\gauge_pose
+train: images/train
+val: images/val
+kpt_shape: [2, 3]
+flip_idx: [0, 1]
+names:
+  0: gauge

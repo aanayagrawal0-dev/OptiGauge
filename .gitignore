@@ -1,0 +1,13 @@
+# Environments
+venv/
+env/
+__pycache__/
+pylibs/
+
+# Installers and heavy binaries
+vc_redist.x64.exe
+*.msi
+
+# OS generated files
+.DS_Store
+Thumbs.db
