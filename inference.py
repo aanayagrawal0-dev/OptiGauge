@@ -15,13 +15,6 @@ import onnxruntime as ort
 IMG_SIZE    = 640
 CONF_THRESH = 0.25
 
-# ── Per-gauge scale calibration ──────────────────────────────────────────
-# IMPORTANT: Now that your Cartesian math is fixed, you MUST change these
-# two numbers to match the angles on your physical phone gauge!
-# (e.g. if the '0' mark is at 225 degrees, set EMPTY_ANGLE = 225.0)
-EMPTY_ANGLE = 210.0
-FULL_ANGLE  = 330.0
-
 # Match this to your alert_logic.py thresholds.
 LOW_ALERT_THRESHOLD = 20.0
 
@@ -62,6 +55,16 @@ class GaugeReader:
         self.session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         self._lock = threading.Lock()
+        
+        # Default calibration (can now be changed dynamically via the UI)
+        self.empty_angle = 210.0
+        self.full_angle = 330.0
+
+    def set_calibration(self, empty, full):
+        """Updates the calibration angles on the fly."""
+        with self._lock:
+            self.empty_angle = float(empty)
+            self.full_angle = float(full)
 
     def read(self, frame):
         """
@@ -91,9 +94,11 @@ class GaugeReader:
         pivot = (float(row[5]) / scale, float(row[6]) / scale)
         tip   = (float(row[8]) / scale, float(row[9]) / scale)
 
-        # --- USE YOUR CUSTOM ANGLE LOGIC ---
+        # --- THIS IS THE LINE THAT WAS MISSING ---
         angle   = calculate_tip_angle(pivot, tip)
-        percent = angle_to_percent(angle, EMPTY_ANGLE, FULL_ANGLE)
+        
+        # Use the dynamic calibration variables
+        percent = angle_to_percent(angle, self.empty_angle, self.full_angle)
         status  = "LOW ALERT" if percent < LOW_ALERT_THRESHOLD else "NORMAL"
 
         return {
@@ -103,5 +108,4 @@ class GaugeReader:
             "tip": tip,
             "angle": angle,
             "percent": percent,
-            "status": status,
-        }
+            }

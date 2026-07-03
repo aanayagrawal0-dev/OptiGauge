@@ -17,7 +17,7 @@ import time
 import threading
 
 import cv2
-from flask import Flask, Response, jsonify, render_template
+from flask import Flask, Response, jsonify, render_template, request 
 
 app = Flask(__name__)
 
@@ -52,6 +52,11 @@ except Exception as e:
                 "percent": max(0.0, min(100.0, pct)),
                 "status": "LOW ALERT" if pct < 20 else "NORMAL",
             }
+            
+        def set_calibration(self, empty, full):
+            # Mock reader doesn't really need to calibrate, but we add the 
+            # method so it doesn't crash if you click the button in mock mode!
+            pass
 
     reader = MockReader()
 
@@ -148,6 +153,19 @@ def reading():
     with state_lock:
         result = dict(state["result"])
     return jsonify(result)
+
+
+# --- NEW ROUTE: DYNAMIC CALIBRATION ---
+@app.route("/calibrate", methods=["POST"])
+def calibrate():
+    """Receives new angle bounds from the dashboard UI and updates the AI."""
+    data = request.json
+    if data and "empty_angle" in data and "full_angle" in data:
+        # Update the real AI model (or the mock model)
+        if hasattr(reader, 'set_calibration'):
+            reader.set_calibration(data["empty_angle"], data["full_angle"])
+        return jsonify({"status": "success", "message": "Calibration updated!"})
+    return jsonify({"status": "error"}), 400
 
 
 if __name__ == "__main__":

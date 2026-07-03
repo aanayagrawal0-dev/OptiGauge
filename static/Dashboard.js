@@ -31,9 +31,9 @@ function renderSpark() {
 }
 
 function statusColor(status) {
-  if (status === "LOW ALERT") return "#ff5555";
-  if (status === "HIGH ALERT") return "#ffb84d";
-  return "#39ff9c";
+  if (status.includes("LOW ALERT")) return "#ff5555"; // Red
+  if (status.includes("HIGH ALERT") || status.includes("WARNING")) return "#ffb84d"; // Orange
+  return "#39ff9c"; // Cyberpunk Neon Green
 }
 
 async function poll() {
@@ -45,42 +45,67 @@ async function poll() {
     if (!data.detected) {
       const badge = document.getElementById("status-badge");
       badge.textContent = "NO SIGNAL";
-      badge.style.color = "#ff5555";
-      badge.style.borderColor = "#ff5555";
+      badge.style.color = "#888888"; // Gray out when signal is lost
+      badge.style.borderColor = "#888888";
       document.getElementById("conf-readout").textContent = "CONF: --";
-      return;
+      document.getElementById("pct-text").style.color = "#ffffff";
+    } else {
+      const pct = data.percent;
+      const angle = data.angle;
+
+      // Analytics tracking
+      trend.push(pct);
+      if (trend.length > MAX_TREND) trend.shift();
+      peak = peak === null ? pct : Math.max(peak, pct);
+      low = low === null ? pct : Math.min(low, pct);
+
+      // Visual Gauge SVG update
+      const sweepFrac = (angle - EMPTY_ANGLE) / (FULL_ANGLE - EMPTY_ANGLE);
+      const dash = CIRC * Math.max(0, Math.min(1, sweepFrac)) * 0.75;
+      document.getElementById("gauge-arc").setAttribute("stroke-dasharray", `${dash} ${CIRC}`);
+      
+      // Update Text
+      const pctText = document.getElementById("pct-text");
+      pctText.textContent = pct.toFixed(1) + "%";
+      document.getElementById("angle-text").textContent = "Angle: " + angle.toFixed(1) + "\u00b0";
+
+      // --- DYNAMIC ALERT STYLING ---
+      const color = statusColor(data.status);
+      const badge = document.getElementById("status-badge");
+      badge.textContent = data.status;
+      badge.style.color = color;
+      badge.style.borderColor = color;
+      
+      // Update the Gauge Ring Color (SVG uses 'stroke')
+      document.getElementById("gauge-arc").style.stroke = color;
+      
+      // Update the Text Color (SVG uses 'fill', standard HTML uses 'color')
+      if (data.status !== "NORMAL") {
+          pctText.style.color = color;
+          pctText.style.fill = color; 
+      } else {
+          pctText.style.color = "#ffffff";
+          pctText.style.fill = "#ffffff"; 
+      }
+
+      // Update minor stats
+      document.getElementById("peak-value").textContent = peak.toFixed(1) + "%";
+      document.getElementById("low-value").textContent = low.toFixed(1) + "%";
+      document.getElementById("conf-readout").textContent = "CONF: " + (data.confidence * 100).toFixed(0) + "%";
+
+      renderSpark();
     }
 
-    const pct = data.percent;
-    const angle = data.angle;
+    // CRASH-PROOF POLLING: Schedule the next fetch only after this one successfully updates the UI
+    setTimeout(poll, 100); 
 
-    trend.push(pct);
-    if (trend.length > MAX_TREND) trend.shift();
-    peak = peak === null ? pct : Math.max(peak, pct);
-    low = low === null ? pct : Math.min(low, pct);
-
-    const sweepFrac = (angle - EMPTY_ANGLE) / (FULL_ANGLE - EMPTY_ANGLE);
-    const dash = CIRC * Math.max(0, Math.min(1, sweepFrac)) * 0.75;
-    document.getElementById("gauge-arc").setAttribute("stroke-dasharray", `${dash} ${CIRC}`);
-    document.getElementById("pct-text").textContent = pct.toFixed(1) + "%";
-    document.getElementById("angle-text").textContent = "Angle: " + angle.toFixed(1) + "\u00b0";
-
-    const color = statusColor(data.status);
-    const badge = document.getElementById("status-badge");
-    badge.textContent = data.status;
-    badge.style.color = color;
-    badge.style.borderColor = color;
-
-    document.getElementById("peak-value").textContent = peak.toFixed(1) + "%";
-    document.getElementById("low-value").textContent = low.toFixed(1) + "%";
-    document.getElementById("conf-readout").textContent =
-      "CONF: " + (data.confidence * 100).toFixed(0) + "%";
-
-    renderSpark();
   } catch (e) {
     document.getElementById("sync-status").textContent = "SYNC_STATUS: ERROR";
+    console.error("Telemetry fetch error:", e);
+    // Wait 1 full second before retrying if the server drops out
+    setTimeout(poll, 1000);
   }
 }
 
-setInterval(poll, 500);
+// Kick off the very first poll (removed setInterval)
 poll();

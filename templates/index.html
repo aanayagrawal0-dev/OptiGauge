@@ -151,6 +151,24 @@
         </svg>
       </div>
 
+      <!-- SYSTEM CALIBRATION PANEL -->
+      <div class="panel" style="padding: 14px;">
+        <div class="trend-head" style="margin-bottom: 12px;">
+          <span class="label">SYSTEM_CALIBRATION</span>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
+            <label style="color: var(--text-faint); font-size: 10px;">0%:</label>
+            <input type="number" id="input-empty" value="210" style="width: 55px; background: var(--void); color: var(--text-primary); border: 1px solid var(--border); padding: 4px 6px; border-radius: 4px; font-family: inherit; font-size: 11px;">
+
+            <label style="color: var(--text-faint); font-size: 10px;">100%:</label>
+            <input type="number" id="input-full" value="330" style="width: 55px; background: var(--void); color: var(--text-primary); border: 1px solid var(--border); padding: 4px 6px; border-radius: 4px; font-family: inherit; font-size: 11px;">
+
+            <button onclick="applyCalibration()" style="background: var(--green); color: #000; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 10px; flex-grow: 1;">
+                SYNC
+            </button>
+        </div>
+      </div>
+
       <div class="panel trend-card">
         <div class="trend-head">
           <span class="label">TRENDLINE_5M</span>
